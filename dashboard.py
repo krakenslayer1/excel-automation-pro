@@ -16,9 +16,9 @@ def filter_dashboard_data(data, start_date=None, end_date=None, products=None, r
         result = result.loc[result["order_date"].dt.date >= start_date]
     if end_date is not None:
         result = result.loc[result["order_date"].dt.date <= end_date]
-    if products:
+    if products is not None:
         result = result.loc[result["product"].isin(products)]
-    if regions:
+    if regions is not None:
         result = result.loc[result["region"].isin(regions)]
     return result
 
