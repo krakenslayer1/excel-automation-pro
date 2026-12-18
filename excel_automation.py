@@ -69,8 +69,9 @@ def clean_sales_data(raw,dayfirst=False):
     df["order_date"]=pd.to_datetime(df["order_date"],errors="coerce",dayfirst=dayfirst)
     for col in ("quantity","unit_price"):
         df[col]=_number(df[col])
-    duplicates=int(df.duplicated().sum())
-    df=df.drop_duplicates().copy()
+    duplicate_columns=[c for c in df.columns if c!="source_file"]
+    duplicates=int(df.duplicated(subset=duplicate_columns).sum())
+    df=df.drop_duplicates(subset=duplicate_columns).copy()
     df["sales_amount"]=df["quantity"]*df["unit_price"]
     df["data_quality_issue"]=""
     rules=[
