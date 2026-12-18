@@ -50,3 +50,16 @@ Starter version for portfolio demonstration. Review business rules, currency con
 
 ## Service positioning
 I build Python automations that clean spreadsheet exports, flag data-quality issues, calculate KPIs, and produce consistent Excel reports. Initial example packages: Basic $35, Standard $65, Advanced from $120; these are illustrative starting prices, not guaranteed market rates.
+
+
+## Interactive web app
+Run the Streamlit interface with `streamlit run app.py`. It accepts an Excel/CSV upload and provides a downloadable report.
+
+## Google Colab notebook
+Open [Excel_Automation_Pro_Colab.ipynb](Excel_Automation_Pro_Colab.ipynb) in Colab, run all cells, and upload your file when prompted.
+
+## Sample data
+Try [sample_sales_data.csv](sample_sales_data.csv). It includes a few deliberately invalid rows to demonstrate quality flags.
+
+## Automated tests
+Install dependencies and run `pytest -q`. GitHub Actions runs the test suite on pushes and pull requests.
