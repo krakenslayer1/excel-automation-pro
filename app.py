@@ -10,60 +10,59 @@ st.title("📊 Excel Automation Pro")
 st.caption("Combine, clean and explore sales spreadsheets.")
 st.write("Upload one or more Excel/CSV files. The originals are never overwritten.")
 
-uploads = st.file_uploader(
-    "Upload files", type=["xlsx", "xls", "csv"], accept_multiple_files=True
-)
+mode = st.radio("Choose a data source", ["Try the built-in demo", "Upload your own files"], horizontal=True)
+uploads = []
+if mode == "Upload your own files":
+    uploads = st.file_uploader("Upload one or more Excel/CSV files", type=["xlsx", "xls", "csv"], accept_multiple_files=True) or []
+else:
+    st.info("Demo mode uses synthetic sales records, including deliberately invalid rows for data-quality review.")
+
 left, right = st.columns(2)
 with left:
-    currency = st.selectbox(
-        "Reporting currency", ["USD", "EUR", "GBP", "CHF", "CAD", "AUD", "IRR", "AED"]
-    )
+    currency = st.selectbox("Reporting currency", ["USD", "EUR", "GBP", "CHF", "CAD", "AUD", "IRR", "AED"])
 with right:
-    dayfirst = st.checkbox(
-        "Interpret ambiguous dates as day/month/year", value=False
-    )
+    dayfirst = st.checkbox("Interpret ambiguous dates as day/month/year", value=False)
 sheet = st.text_input("Excel sheet name or index", value="0")
 
-if uploads and st.button("Analyze files and generate reports", type="primary"):
+can_analyze = mode == "Try the built-in demo" or bool(uploads)
+if can_analyze and st.button("Analyze data and generate reports", type="primary"):
     try:
         try:
             selected_sheet = int(sheet)
         except ValueError:
             selected_sheet = sheet
-
         with tempfile.TemporaryDirectory() as tmp:
             frames = []
-            for i, uploaded in enumerate(uploads):
-                suffix = Path(uploaded.name).suffix.lower()
-                path = Path(tmp) / f"source_{i}{suffix}"
-                path.write_bytes(uploaded.getvalue())
-                frame = load_data(path, sheet_name=selected_sheet)
-                frame["source_file"] = uploaded.name
+            if mode == "Try the built-in demo":
+                demo_path = Path(__file__).parent / "sample_sales_data.csv"
+                frame = load_data(demo_path)
+                frame["source_file"] = "sample_sales_data.csv (synthetic demo)"
                 frames.append(frame)
-
+            else:
+                for i, uploaded in enumerate(uploads):
+                    suffix = Path(uploaded.name).suffix.lower()
+                    path = Path(tmp) / f"source_{i}{suffix}"
+                    path.write_bytes(uploaded.getvalue())
+                    frame = load_data(path, sheet_name=selected_sheet)
+                    frame["source_file"] = uploaded.name
+                    frames.append(frame)
             combined = pd.concat(frames, ignore_index=True, sort=False)
             cleaned, quality = clean_sales_data(combined, dayfirst=dayfirst)
             valid = cleaned.loc[cleaned["data_quality_issue"].eq("")].copy()
-
             if valid.empty:
                 st.error("No valid rows remain. Review the input columns and data-quality flags.")
             else:
                 xlsx = Path(tmp) / "sales_automation_report.xlsx"
                 pdf = Path(tmp) / "sales_automation_report.pdf"
-                xlsx, report_stats = build_report_from_data(
-                    combined, xlsx, currency=currency, dayfirst=dayfirst
-                )
+                xlsx, report_stats = build_report_from_data(combined, xlsx, currency=currency, dayfirst=dayfirst)
                 build_pdf_report(xlsx, pdf, currency=currency)
                 st.session_state["analysis_payload"] = {
-                    "cleaned": cleaned,
-                    "quality": quality,
-                    "report_stats": report_stats,
-                    "xlsx_bytes": xlsx.read_bytes(),
-                    "pdf_bytes": pdf.read_bytes(),
+                    "cleaned": cleaned, "quality": quality, "report_stats": report_stats,
+                    "xlsx_bytes": xlsx.read_bytes(), "pdf_bytes": pdf.read_bytes(),
                     "currency": currency,
-                    "upload_count": len(uploads),
+                    "source_label": "built-in synthetic demo" if mode == "Try the built-in demo" else f"{len(uploads)} uploaded file(s)",
                 }
-                st.success("Analysis complete. You can now change dashboard filters without re-uploading.")
+                st.success("Analysis complete. Change dashboard filters without re-uploading or re-running the analysis.")
     except Exception as exc:
         st.error(f"Could not generate report: {exc}")
 
@@ -74,7 +73,7 @@ if payload is not None:
     currency_used = payload["currency"]
     valid = cleaned.loc[cleaned["data_quality_issue"].eq("")].copy()
 
-    st.success(f"Loaded analysis for {payload['upload_count']} file(s).")
+    st.success(f"Loaded analysis from {payload['source_label']}.")
     st.subheader("Data quality")
     q1, q2, q3, q4 = st.columns(4)
     q1.metric("Input rows", quality["input_rows"])
