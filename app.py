@@ -4,6 +4,7 @@ import pandas as pd
 import streamlit as st
 from excel_automation import load_data, build_report_from_data, build_pdf_report, clean_sales_data
 from dashboard import filter_dashboard_data, dashboard_summaries
+from upload_security import validate_uploads
 
 st.set_page_config(page_title="Excel Automation Pro", page_icon="📊", layout="wide")
 st.title("📊 Excel Automation Pro")
@@ -28,6 +29,7 @@ can_analyze = mode == "Try the built-in demo" or bool(uploads)
 if can_analyze and st.button("Analyze data and generate reports", type="primary"):
     try:
         try:
+            validated_uploads = validate_uploads(uploads) if mode == "Upload your own files" else []
             selected_sheet = int(sheet)
         except ValueError:
             selected_sheet = sheet
@@ -39,8 +41,7 @@ if can_analyze and st.button("Analyze data and generate reports", type="primary"
                 frame["source_file"] = "sample_sales_data.csv (synthetic demo)"
                 frames.append(frame)
             else:
-                for i, uploaded in enumerate(uploads):
-                    suffix = Path(uploaded.name).suffix.lower()
+                for i, (uploaded, suffix) in enumerate(validated_uploads):
                     path = Path(tmp) / f"source_{i}{suffix}"
                     path.write_bytes(uploaded.getvalue())
                     frame = load_data(path, sheet_name=selected_sheet)
