@@ -14,6 +14,7 @@ Turn messy spreadsheet exports into clean, reviewable sales reports.
 - Preview and CSV download of filtered valid rows
 - Monthly, product and region summaries in the Excel workbook
 - Formatted Excel workbook with charts and a PDF management summary
+- Built-in synthetic demo mode for instant product walkthroughs
 - Google Colab notebook and automated tests
 
 ## Run locally
@@ -55,7 +56,7 @@ python -m pytest -q
 GitHub Actions runs tests on pushes and pull requests.
 
 ## Demo
-Use [sample_sales_data.csv](sample_sales_data.csv). It includes deliberately invalid data for data-quality review.
+Launch the app and select **Try the built-in demo** to generate an interactive dashboard and downloadable Excel/PDF reports without uploading anything. The synthetic dataset is also available at [sample_sales_data.csv](sample_sales_data.csv). Expected demo KPIs with USD selected: 5 valid sales rows, 12 units, USD 132.50 revenue, and 2 rows flagged for review. See [DEMO_REPORT.md](DEMO_REPORT.md) for the sample management summary.
 
 ## Service positioning
 Python automation for spreadsheet cleanup, consolidation, KPI reporting and Excel/PDF delivery. Confirm client business rules, data sensitivity, date conventions and currency before accepting a job.
