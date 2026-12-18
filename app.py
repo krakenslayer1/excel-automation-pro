@@ -2,47 +2,165 @@ from pathlib import Path
 import tempfile
 import pandas as pd
 import streamlit as st
-from excel_automation import load_data,build_report_from_data,build_pdf_report
+from excel_automation import load_data, build_report_from_data, build_pdf_report, clean_sales_data
+from dashboard import filter_dashboard_data, dashboard_summaries
 
-st.set_page_config(page_title="Excel Automation Pro",page_icon="📊",layout="wide")
+st.set_page_config(page_title="Excel Automation Pro", page_icon="📊", layout="wide")
 st.title("📊 Excel Automation Pro")
-st.caption("Combine, clean and report on spreadsheet exports.")
+st.caption("Combine, clean and explore sales spreadsheets.")
 st.write("Upload one or more Excel/CSV files. The originals are never overwritten.")
-uploads=st.file_uploader("Upload files",type=["xlsx","xls","csv"],accept_multiple_files=True)
-left,right=st.columns(2)
+
+uploads = st.file_uploader(
+    "Upload files", type=["xlsx", "xls", "csv"], accept_multiple_files=True
+)
+left, right = st.columns(2)
 with left:
-    currency=st.selectbox("Reporting currency",["USD","EUR","GBP","CHF","CAD","AUD","IRR","AED"],index=0)
+    currency = st.selectbox(
+        "Reporting currency", ["USD", "EUR", "GBP", "CHF", "CAD", "AUD", "IRR", "AED"]
+    )
 with right:
-    dayfirst=st.checkbox("Interpret ambiguous dates as day/month/year",value=False)
-sheet=st.text_input("Excel sheet name or index",value="0")
-if uploads and st.button("Generate Excel + PDF reports",type="primary"):
+    dayfirst = st.checkbox(
+        "Interpret ambiguous dates as day/month/year", value=False
+    )
+sheet = st.text_input("Excel sheet name or index", value="0")
+
+if uploads and st.button("Analyze files and generate reports", type="primary"):
     try:
-        try: selected_sheet=int(sheet)
-        except ValueError: selected_sheet=sheet
+        try:
+            selected_sheet = int(sheet)
+        except ValueError:
+            selected_sheet = sheet
+
         with tempfile.TemporaryDirectory() as tmp:
-            frames=[]
-            for i,uploaded in enumerate(uploads):
-                suffix=Path(uploaded.name).suffix.lower()
-                path=Path(tmp)/f"source_{i}{suffix}"
+            frames = []
+            for i, uploaded in enumerate(uploads):
+                suffix = Path(uploaded.name).suffix.lower()
+                path = Path(tmp) / f"source_{i}{suffix}"
                 path.write_bytes(uploaded.getvalue())
-                frame=load_data(path,sheet_name=selected_sheet)
-                frame["source_file"]=uploaded.name
+                frame = load_data(path, sheet_name=selected_sheet)
+                frame["source_file"] = uploaded.name
                 frames.append(frame)
-            combined=pd.concat(frames,ignore_index=True,sort=False)
-            xlsx=Path(tmp)/"sales_automation_report.xlsx"
-            pdf=Path(tmp)/"sales_automation_report.pdf"
-            xlsx,stats=build_report_from_data(combined,xlsx,currency=currency,dayfirst=dayfirst)
-            build_pdf_report(xlsx,pdf,currency=currency)
-            st.success(f"Processed {len(uploads)} file(s).")
-            a,b,c=st.columns(3)
-            a.metric("Input rows",stats["input_rows"])
-            b.metric("Valid rows",stats["valid_rows"])
-            c.metric("Rows to review",stats["rows_with_quality_issues"])
-            st.json(stats)
-            st.download_button("Download Excel workbook",xlsx.read_bytes(),"sales_automation_report.xlsx",
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-            st.download_button("Download PDF report",pdf.read_bytes(),"sales_automation_report.pdf","application/pdf")
+
+            combined = pd.concat(frames, ignore_index=True, sort=False)
+            cleaned, quality = clean_sales_data(combined, dayfirst=dayfirst)
+            valid = cleaned.loc[cleaned["data_quality_issue"].eq("")].copy()
+
+            if valid.empty:
+                st.error("No valid rows remain. Review the input columns and data-quality flags.")
+            else:
+                xlsx = Path(tmp) / "sales_automation_report.xlsx"
+                pdf = Path(tmp) / "sales_automation_report.pdf"
+                xlsx, report_stats = build_report_from_data(
+                    combined, xlsx, currency=currency, dayfirst=dayfirst
+                )
+                build_pdf_report(xlsx, pdf, currency=currency)
+
+                st.success(f"Processed {len(uploads)} file(s).")
+                st.subheader("Data quality")
+                q1, q2, q3, q4 = st.columns(4)
+                q1.metric("Input rows", quality["input_rows"])
+                q2.metric("Valid rows", quality["valid_rows"])
+                q3.metric("Rows to review", quality["rows_with_quality_issues"])
+                q4.metric("Duplicates removed", quality["duplicates_removed"])
+
+                st.subheader("Interactive sales dashboard")
+                min_date = valid["order_date"].min().date()
+                max_date = valid["order_date"].max().date()
+                date_col, product_col, region_col = st.columns([1.3, 1, 1])
+                with date_col:
+                    date_range = st.date_input(
+                        "Order date range",
+                        value=(min_date, max_date),
+                        min_value=min_date,
+                        max_value=max_date,
+                    )
+                with product_col:
+                    product_options = sorted(valid["product"].dropna().unique().tolist())
+                    selected_products = st.multiselect(
+                        "Products", product_options, default=product_options
+                    )
+                with region_col:
+                    region_options = sorted(valid["region"].dropna().unique().tolist())
+                    selected_regions = st.multiselect(
+                        "Regions", region_options, default=region_options
+                    )
+
+                if isinstance(date_range, tuple) and len(date_range) == 2:
+                    start_date, end_date = date_range
+                elif isinstance(date_range, tuple) and len(date_range) == 1:
+                    start_date = end_date = date_range[0]
+                else:
+                    start_date = end_date = date_range
+
+                filtered = filter_dashboard_data(
+                    cleaned,
+                    start_date=start_date,
+                    end_date=end_date,
+                    products=selected_products,
+                    regions=selected_regions,
+                )
+                if filtered.empty:
+                    st.info("No valid sales match the selected filters.")
+                else:
+                    total_revenue = float(filtered["sales_amount"].sum())
+                    total_orders = len(filtered)
+                    total_units = float(filtered["quantity"].sum())
+                    average_order = total_revenue / total_orders
+                    k1, k2, k3, k4 = st.columns(4)
+                    k1.metric("Revenue", f"{currency} {total_revenue:,.2f}")
+                    k2.metric("Orders", f"{total_orders:,}")
+                    k3.metric("Units sold", f"{total_units:,.2f}")
+                    k4.metric("Average order value", f"{currency} {average_order:,.2f}")
+
+                    monthly, products, regions = dashboard_summaries(filtered)
+                    chart_left, chart_right = st.columns(2)
+                    with chart_left:
+                        st.markdown("**Monthly revenue**")
+                        st.line_chart(monthly.set_index("label")["revenue"])
+                    with chart_right:
+                        st.markdown("**Revenue by product**")
+                        st.bar_chart(products.set_index("label")["revenue"])
+                    st.markdown("**Revenue by region**")
+                    st.bar_chart(regions.set_index("label")["revenue"])
+
+                    with st.expander("View filtered sales rows"):
+                        st.dataframe(
+                            filtered.drop(columns=["data_quality_issue"], errors="ignore"),
+                            use_container_width=True,
+                        )
+                    csv_bytes = filtered.to_csv(index=False).encode("utf-8-sig")
+                    st.download_button(
+                        "Download filtered rows (CSV)",
+                        csv_bytes,
+                        "filtered_sales_rows.csv",
+                        "text/csv",
+                    )
+
+                st.subheader("Download complete reports")
+                st.caption(
+                    "The Excel workbook includes all valid and flagged rows, plus summary sheets. "
+                    "The PDF is a management summary."
+                )
+                d1, d2 = st.columns(2)
+                d1.download_button(
+                    "Download Excel workbook",
+                    xlsx.read_bytes(),
+                    "sales_automation_report.xlsx",
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                )
+                d2.download_button(
+                    "Download PDF report",
+                    pdf.read_bytes(),
+                    "sales_automation_report.pdf",
+                    "application/pdf",
+                )
+                st.json(report_stats)
     except Exception as exc:
         st.error(f"Could not generate report: {exc}")
+
 st.divider()
-st.caption("Privacy: files are processed in this app session. For sensitive customer files, deploy in a controlled environment and obtain permission before processing.")
+st.caption(
+    "Privacy: files are processed in this app session. For sensitive customer files, "
+    "use a controlled deployment and obtain permission before processing. "
+    "Currency is a report label only; no foreign-exchange conversion is performed."
+)
