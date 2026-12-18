@@ -73,3 +73,9 @@ def test_dashboard_empty_filter_returns_empty_summaries():
     empty = filter_dashboard_data(cleaned, products=["not-a-real-product"])
     summaries = dashboard_summaries(empty)
     assert all(frame.empty for frame in summaries)
+
+
+def test_empty_product_or_region_selection_returns_no_rows():
+    cleaned, _ = clean_sales_data(sample())
+    assert filter_dashboard_data(cleaned, products=[]).empty
+    assert filter_dashboard_data(cleaned, regions=[]).empty
