@@ -1,22 +1,19 @@
 # Excel Automation Pro
 
-Turn messy Excel/CSV sales exports into clean, reviewable Excel reports with KPIs, breakdowns, data-quality checks, and charts.
+Turn messy spreadsheet exports into clean, reviewable sales reports.
 
-## Features
-- Excel (.xlsx/.xls) and CSV input
-- Column-name normalization and common aliases
-- Safe date and numeric parsing
-- Duplicate removal and validation flags
-- Revenue calculation and KPI summaries
-- Monthly, product, and region summaries
-- Formatted Excel output with charts
-- Streamlit interface and command-line workflow
-
-## Quick start (Google Colab)
-1. Open the notebook: [Excel_Automation_Starter.ipynb](Excel_Automation_Starter.ipynb).
-2. Run the cells from top to bottom.
-3. Upload your own Excel/CSV file when prompted.
-4. Download the generated report.
+## Current features
+- One or multiple Excel (.xlsx/.xls) and CSV files
+- Automatic column recognition for common English and Persian labels
+- Currency-symbol and thousands-separator cleanup for numeric columns
+- Date parsing with an optional day-first setting
+- Duplicate removal and row-level data-quality flags
+- Revenue, order, quantity and average-order-value KPIs
+- Monthly, product and region summaries
+- Formatted Excel workbook with charts
+- PDF management summary
+- Streamlit upload/download interface
+- Google Colab notebook and automated tests
 
 ## Run locally
 ```bash
@@ -24,42 +21,43 @@ python -m venv .venv
 # Windows: .venv\\Scripts\\activate
 # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-python excel_automation.py sample_sales_data.xlsx --output report.xlsx
-```
-
-## Run the web app
-```bash
-pip install -r requirements.txt
 streamlit run app.py
 ```
 
-## Expected input columns
-Required: Order Date, Product, Region, Quantity, Unit Price. Common aliases such as Date, Item, Qty, Price, and Area are supported. Order ID and Customer Email are optional.
+## Run the command-line engine
+```python
+from excel_automation import build_report
+path, quality = build_report("sales.csv", "report.xlsx", currency="EUR")
+print(quality)
+```
 
-## Output sheets
-Summary, Monthly_Summary, Product_Summary, Region_Summary, Cleaned_Data, Data_Quality.
+## Google Colab
+Open [Excel_Automation_Pro_Colab.ipynb](Excel_Automation_Pro_Colab.ipynb), run all cells, and upload your file.
 
-## Data handling
-Invalid rows are retained and flagged in Cleaned_Data, but excluded from summary calculations. The tool does not invent missing prices or quantities. The sample dataset is fictional. Do not upload confidential client data without permission.
+## Input columns
+Required concepts: order date, product, region, quantity, unit price. Common alternatives such as Date, Item, Area, Qty, Price, plus selected Persian labels, are recognized. Order ID and customer email are optional.
 
-## Tests
-Run `pytest -q`.
+## Output workbook
+- Summary
+- Monthly_Summary
+- Product_Summary
+- Region_Summary
+- Cleaned_Data
+- Data_Quality
 
-## Project status
-Starter version for portfolio demonstration. Review business rules, currency conventions, and output requirements with each client before delivery.
+Invalid rows are retained and flagged in Cleaned_Data but excluded from KPI calculations. The source file is never overwritten. Currency selection labels the report; it does not perform currency conversion.
+
+## Run tests
+```bash
+pytest -q
+```
+GitHub Actions runs tests on pushes and pull requests.
+
+## Demo
+Use [sample_sales_data.csv](sample_sales_data.csv). It includes deliberately invalid data for quality-review demonstration.
 
 ## Service positioning
-I build Python automations that clean spreadsheet exports, flag data-quality issues, calculate KPIs, and produce consistent Excel reports. Initial example packages: Basic $35, Standard $65, Advanced from $120; these are illustrative starting prices, not guaranteed market rates.
+Python automation for spreadsheet cleanup, consolidation, KPI reporting and Excel/PDF delivery. Confirm client business rules, data sensitivity, date conventions and currency before accepting a job.
 
-
-## Interactive web app
-Run the Streamlit interface with `streamlit run app.py`. It accepts an Excel/CSV upload and provides a downloadable report.
-
-## Google Colab notebook
-Open [Excel_Automation_Pro_Colab.ipynb](Excel_Automation_Pro_Colab.ipynb) in Colab, run all cells, and upload your file when prompted.
-
-## Sample data
-Try [sample_sales_data.csv](sample_sales_data.csv). It includes a few deliberately invalid rows to demonstrate quality flags.
-
-## Automated tests
-Install dependencies and run `pytest -q`. GitHub Actions runs the test suite on pushes and pull requests.
+## Privacy and limitations
+Do not upload confidential data to an untrusted deployment. Currency selection is a label only, not an FX conversion. Verify column mappings and output totals against the client's requirements before delivery.
