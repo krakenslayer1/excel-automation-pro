@@ -9,10 +9,11 @@ Turn messy spreadsheet exports into clean, reviewable sales reports.
 - Date parsing with an optional day-first setting
 - Duplicate removal and row-level data-quality flags
 - Revenue, order, quantity and average-order-value KPIs
-- Monthly, product and region summaries
-- Formatted Excel workbook with charts
-- PDF management summary
-- Streamlit upload/download interface
+- Interactive Streamlit dashboard with date, product and region filters
+- Monthly revenue trend and product/region revenue charts
+- Preview and CSV download of filtered valid rows
+- Monthly, product and region summaries in the Excel workbook
+- Formatted Excel workbook with charts and a PDF management summary
 - Google Colab notebook and automated tests
 
 ## Run locally
@@ -45,19 +46,19 @@ Required concepts: order date, product, region, quantity, unit price. Common alt
 - Cleaned_Data
 - Data_Quality
 
-Invalid rows are retained and flagged in Cleaned_Data but excluded from KPI calculations. The source file is never overwritten. Currency selection labels the report; it does not perform currency conversion.
+Invalid rows are retained and flagged in Cleaned_Data but excluded from dashboard and KPI calculations. The source file is never overwritten. Currency selection labels the report; it does not perform currency conversion.
 
 ## Run tests
 ```bash
-pytest -q
+python -m pytest -q
 ```
 GitHub Actions runs tests on pushes and pull requests.
 
 ## Demo
-Use [sample_sales_data.csv](sample_sales_data.csv). It includes deliberately invalid data for quality-review demonstration.
+Use [sample_sales_data.csv](sample_sales_data.csv). It includes deliberately invalid data for data-quality review.
 
 ## Service positioning
 Python automation for spreadsheet cleanup, consolidation, KPI reporting and Excel/PDF delivery. Confirm client business rules, data sensitivity, date conventions and currency before accepting a job.
 
 ## Privacy and limitations
-Do not upload confidential data to an untrusted deployment. Currency selection is a label only, not an FX conversion. Verify column mappings and output totals against the client's requirements before delivery.
+Do not upload confidential data to an untrusted deployment. Currency selection is a label only, not an FX conversion. Profit or loss is not estimated because the current input schema does not require actual cost data. Verify column mappings and output totals against the client's requirements before delivery.
