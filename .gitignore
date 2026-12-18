@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+.DS_Store
+.env
+.streamlit/secrets.toml
+*.xlsx
+!sample_sales_data.xlsx
+!demo_sales_automation_report.xlsx
