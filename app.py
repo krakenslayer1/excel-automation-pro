@@ -54,109 +54,128 @@ if uploads and st.button("Analyze files and generate reports", type="primary"):
                     combined, xlsx, currency=currency, dayfirst=dayfirst
                 )
                 build_pdf_report(xlsx, pdf, currency=currency)
-
-                st.success(f"Processed {len(uploads)} file(s).")
-                st.subheader("Data quality")
-                q1, q2, q3, q4 = st.columns(4)
-                q1.metric("Input rows", quality["input_rows"])
-                q2.metric("Valid rows", quality["valid_rows"])
-                q3.metric("Rows to review", quality["rows_with_quality_issues"])
-                q4.metric("Duplicates removed", quality["duplicates_removed"])
-
-                st.subheader("Interactive sales dashboard")
-                min_date = valid["order_date"].min().date()
-                max_date = valid["order_date"].max().date()
-                date_col, product_col, region_col = st.columns([1.3, 1, 1])
-                with date_col:
-                    date_range = st.date_input(
-                        "Order date range",
-                        value=(min_date, max_date),
-                        min_value=min_date,
-                        max_value=max_date,
-                    )
-                with product_col:
-                    product_options = sorted(valid["product"].dropna().unique().tolist())
-                    selected_products = st.multiselect(
-                        "Products", product_options, default=product_options
-                    )
-                with region_col:
-                    region_options = sorted(valid["region"].dropna().unique().tolist())
-                    selected_regions = st.multiselect(
-                        "Regions", region_options, default=region_options
-                    )
-
-                if isinstance(date_range, tuple) and len(date_range) == 2:
-                    start_date, end_date = date_range
-                elif isinstance(date_range, tuple) and len(date_range) == 1:
-                    start_date = end_date = date_range[0]
-                else:
-                    start_date = end_date = date_range
-
-                filtered = filter_dashboard_data(
-                    cleaned,
-                    start_date=start_date,
-                    end_date=end_date,
-                    products=selected_products,
-                    regions=selected_regions,
-                )
-                if filtered.empty:
-                    st.info("No valid sales match the selected filters.")
-                else:
-                    total_revenue = float(filtered["sales_amount"].sum())
-                    total_orders = len(filtered)
-                    total_units = float(filtered["quantity"].sum())
-                    average_order = total_revenue / total_orders
-                    k1, k2, k3, k4 = st.columns(4)
-                    k1.metric("Revenue", f"{currency} {total_revenue:,.2f}")
-                    k2.metric("Orders", f"{total_orders:,}")
-                    k3.metric("Units sold", f"{total_units:,.2f}")
-                    k4.metric("Average order value", f"{currency} {average_order:,.2f}")
-
-                    monthly, products, regions = dashboard_summaries(filtered)
-                    chart_left, chart_right = st.columns(2)
-                    with chart_left:
-                        st.markdown("**Monthly revenue**")
-                        st.line_chart(monthly.set_index("label")["revenue"])
-                    with chart_right:
-                        st.markdown("**Revenue by product**")
-                        st.bar_chart(products.set_index("label")["revenue"])
-                    st.markdown("**Revenue by region**")
-                    st.bar_chart(regions.set_index("label")["revenue"])
-
-                    with st.expander("View filtered sales rows"):
-                        st.dataframe(
-                            filtered.drop(columns=["data_quality_issue"], errors="ignore"),
-                            use_container_width=True,
-                        )
-                    csv_bytes = filtered.to_csv(index=False).encode("utf-8-sig")
-                    st.download_button(
-                        "Download filtered rows (CSV)",
-                        csv_bytes,
-                        "filtered_sales_rows.csv",
-                        "text/csv",
-                    )
-
-                st.subheader("Download complete reports")
-                st.caption(
-                    "The Excel workbook includes all valid and flagged rows, plus summary sheets. "
-                    "The PDF is a management summary."
-                )
-                d1, d2 = st.columns(2)
-                d1.download_button(
-                    "Download Excel workbook",
-                    xlsx.read_bytes(),
-                    "sales_automation_report.xlsx",
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                )
-                d2.download_button(
-                    "Download PDF report",
-                    pdf.read_bytes(),
-                    "sales_automation_report.pdf",
-                    "application/pdf",
-                )
-                st.json(report_stats)
+                st.session_state["analysis_payload"] = {
+                    "cleaned": cleaned,
+                    "quality": quality,
+                    "report_stats": report_stats,
+                    "xlsx_bytes": xlsx.read_bytes(),
+                    "pdf_bytes": pdf.read_bytes(),
+                    "currency": currency,
+                    "upload_count": len(uploads),
+                }
+                st.success("Analysis complete. You can now change dashboard filters without re-uploading.")
     except Exception as exc:
         st.error(f"Could not generate report: {exc}")
+
+payload = st.session_state.get("analysis_payload")
+if payload is not None:
+    cleaned = payload["cleaned"]
+    quality = payload["quality"]
+    currency_used = payload["currency"]
+    valid = cleaned.loc[cleaned["data_quality_issue"].eq("")].copy()
+
+    st.success(f"Loaded analysis for {payload['upload_count']} file(s).")
+    st.subheader("Data quality")
+    q1, q2, q3, q4 = st.columns(4)
+    q1.metric("Input rows", quality["input_rows"])
+    q2.metric("Valid rows", quality["valid_rows"])
+    q3.metric("Rows to review", quality["rows_with_quality_issues"])
+    q4.metric("Duplicates removed", quality["duplicates_removed"])
+
+    st.subheader("Interactive sales dashboard")
+    min_date = valid["order_date"].min().date()
+    max_date = valid["order_date"].max().date()
+    date_col, product_col, region_col = st.columns([1.3, 1, 1])
+    with date_col:
+        date_range = st.date_input(
+            "Order date range",
+            value=(min_date, max_date),
+            min_value=min_date,
+            max_value=max_date,
+            key="dashboard_date_range",
+        )
+    with product_col:
+        product_options = sorted(valid["product"].dropna().unique().tolist())
+        selected_products = st.multiselect(
+            "Products", product_options, default=product_options, key="dashboard_products"
+        )
+    with region_col:
+        region_options = sorted(valid["region"].dropna().unique().tolist())
+        selected_regions = st.multiselect(
+            "Regions", region_options, default=region_options, key="dashboard_regions"
+        )
+
+    if isinstance(date_range, tuple) and len(date_range) == 2:
+        start_date, end_date = date_range
+    elif isinstance(date_range, tuple) and len(date_range) == 1:
+        start_date = end_date = date_range[0]
+    else:
+        start_date = end_date = date_range
+
+    filtered = filter_dashboard_data(
+        cleaned,
+        start_date=start_date,
+        end_date=end_date,
+        products=selected_products,
+        regions=selected_regions,
+    )
+    if filtered.empty:
+        st.info("No valid sales match the selected filters.")
+    else:
+        total_revenue = float(filtered["sales_amount"].sum())
+        total_orders = len(filtered)
+        total_units = float(filtered["quantity"].sum())
+        average_order = total_revenue / total_orders
+        k1, k2, k3, k4 = st.columns(4)
+        k1.metric("Revenue", f"{currency_used} {total_revenue:,.2f}")
+        k2.metric("Orders", f"{total_orders:,}")
+        k3.metric("Units sold", f"{total_units:,.2f}")
+        k4.metric("Average order value", f"{currency_used} {average_order:,.2f}")
+
+        monthly, products, regions = dashboard_summaries(filtered)
+        chart_left, chart_right = st.columns(2)
+        with chart_left:
+            st.markdown("**Monthly revenue**")
+            st.line_chart(monthly.set_index("label")["revenue"])
+        with chart_right:
+            st.markdown("**Revenue by product**")
+            st.bar_chart(products.set_index("label")["revenue"])
+        st.markdown("**Revenue by region**")
+        st.bar_chart(regions.set_index("label")["revenue"])
+
+        with st.expander("View filtered sales rows"):
+            st.dataframe(
+                filtered.drop(columns=["data_quality_issue"], errors="ignore"),
+                use_container_width=True,
+            )
+        csv_bytes = filtered.to_csv(index=False).encode("utf-8-sig")
+        st.download_button(
+            "Download filtered rows (CSV)",
+            csv_bytes,
+            "filtered_sales_rows.csv",
+            "text/csv",
+        )
+
+    st.subheader("Download complete reports")
+    st.caption(
+        "The Excel workbook includes all valid and flagged rows, plus summary sheets. "
+        "The PDF is a management summary."
+    )
+    d1, d2 = st.columns(2)
+    d1.download_button(
+        "Download Excel workbook",
+        payload["xlsx_bytes"],
+        "sales_automation_report.xlsx",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    d2.download_button(
+        "Download PDF report",
+        payload["pdf_bytes"],
+        "sales_automation_report.pdf",
+        "application/pdf",
+    )
+    with st.expander("Full processing statistics"):
+        st.json(payload["report_stats"])
 
 st.divider()
 st.caption(
