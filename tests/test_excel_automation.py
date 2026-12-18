@@ -79,3 +79,24 @@ def test_empty_product_or_region_selection_returns_no_rows():
     cleaned, _ = clean_sales_data(sample())
     assert filter_dashboard_data(cleaned, products=[]).empty
     assert filter_dashboard_data(cleaned, regions=[]).empty
+
+
+def test_builtin_demo_dataset_has_expected_management_totals():
+    from pathlib import Path
+    from excel_automation import load_data
+
+    demo = load_data(Path(__file__).resolve().parents[1] / "sample_sales_data.csv")
+    cleaned, quality = clean_sales_data(demo)
+    valid = cleaned.loc[cleaned["data_quality_issue"].eq("")]
+    assert quality["input_rows"] == 7
+    assert quality["valid_rows"] == 5
+    assert quality["rows_with_quality_issues"] == 2
+    assert round(valid["sales_amount"].sum(), 2) == 132.50
+    assert round(valid["quantity"].sum(), 2) == 12
+
+
+def test_streamlit_app_source_compiles():
+    from pathlib import Path
+
+    source = Path(__file__).resolve().parents[1] / "app.py"
+    compile(source.read_text(encoding="utf-8"), str(source), "exec")
