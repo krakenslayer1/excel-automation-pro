@@ -1,0 +1,8 @@
+Order Date,Product,Region,Quantity,Unit Price,Order ID
+2025-01-02,Widget,North,2,10.00,1001
+2025-01-03,Gadget,South,3,5.50,1002
+2025-01-10,Widget,North,1,10.00,1003
+2025-02-01,Desk Lamp,West,4,18.75,1004
+2025-02-11,Gadget,South,2,5.50,1005
+invalid-date,Unknown,East,1,4.00,1006
+2025-02-15,Widget,North,-2,10.00,1007
